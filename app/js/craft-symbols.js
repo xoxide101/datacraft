@@ -1,5 +1,5 @@
-/* The Symbols picker (the same in every Craft app, each app has its own copy): dingbats and emoji, searchable by name.
-   CraftSymbols.open({ onPick }) shows it as a window; CraftSymbols.mount(element, { onPick }) puts it in a panel.
+/* The Symbols picker (the same in every Craft app, each app has its own copy; the master is pluginscraft/include/craft-symbols.js): dingbats and emoji, searchable by name.
+   CraftSymbols.open({ onPick, tab: 'dingbat' | 'emoji' }) shows it as a window (on that tab when given); CraftSymbols.mount(element, { onPick }) puts it in a panel.
    onPick gets { char, font, kind }: font is the font the symbol needs ('' = any), kind is 'dingbat' or 'emoji'.
    The data (fonts/symbols.js) loads the first time the picker opens. */
 (function () {
@@ -24,7 +24,7 @@
     if (document.getElementById('cs-style')) return;
     const st = document.createElement('style'); st.id = 'cs-style';
     st.textContent = '.cs-bd{position:fixed;inset:0;background:rgba(0,0,0,.4);display:grid;place-items:center;z-index:100000}'
-      + '.cs-dlg{background:var(--panel,#fff);color:var(--fg,#222);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.3);width:min(760px,96vw);height:min(660px,94vh);display:flex;flex-direction:column;padding:16px 18px;font:14px/1.4 system-ui,"Segoe UI",sans-serif}'
+      + '.cs-dlg{background:var(--panel,#fff);color:var(--fg,var(--text,var(--ink,#222)));border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.3);width:min(760px,96vw);height:min(660px,94vh);display:flex;flex-direction:column;padding:16px 18px;font:14px/1.4 system-ui,"Segoe UI",sans-serif}'
       + '.cs{display:flex;flex-direction:column;gap:8px;min-height:0;flex:1;font:13px/1.4 system-ui,"Segoe UI",sans-serif}.cs-head{display:flex;gap:8px;align-items:center}.cs-head h2{margin:0;font-size:17px;flex:1}'
       + '.cs-tabs{display:flex;gap:2px;padding:2px;border:1px solid var(--line,#ccc);border-radius:8px;background:var(--panel-2,#f3f3f3)}.cs-tabs button{border:0;background:none;color:inherit;padding:5px 12px;border-radius:6px;cursor:pointer;font:inherit}'
       + '.cs-tabs button[aria-pressed=true]{background:var(--panel,#fff);color:var(--accent,#2f6fdd);box-shadow:0 1px 2px rgba(0,0,0,.12)}'
@@ -33,17 +33,18 @@
       + '.cs-chips button[aria-pressed=true]{background:var(--accent,#2f6fdd);border-color:var(--accent,#2f6fdd);color:#fff}'
       + '.cs-grid{flex:1;min-height:120px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:3px;align-content:start;border:1px solid var(--line,#ccc);border-radius:8px;padding:4px}'
       + '.cs-grid button{height:42px;border:1px solid transparent;border-radius:6px;background:none;color:inherit;font-size:24px;line-height:1;cursor:pointer;padding:0;overflow:hidden}.cs-grid button:hover{border-color:var(--accent,#2f6fdd);background:var(--panel-2,#f4f4f4)}'
-      + '.cs-grid h4{grid-column:1/-1;margin:6px 2px 0;font-size:11px;font-weight:600;color:var(--muted,#777);text-transform:uppercase;letter-spacing:.04em}'
-      + '.cs-foot{display:flex;gap:10px;align-items:center;min-height:52px}.cs-big{width:52px;height:52px;display:grid;place-items:center;font-size:36px;border:1px solid var(--line,#ccc);border-radius:8px}.cs-info{flex:1;font-size:12px;color:var(--muted,#666)}.cs-info b{color:var(--fg,#222);display:block;font-size:13px}'
-      + '.cs-tones{display:flex;gap:3px}.cs-tones button{width:20px;height:20px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}.cs-tones button[aria-pressed=true]{border-color:var(--fg,#222)}'
+      + '.cs-grid h4{grid-column:1/-1;margin:6px 2px 0;font-size:11px;font-weight:600;color:var(--muted,var(--dim,#777));text-transform:uppercase;letter-spacing:.04em}'
+      + '.cs-foot{display:flex;gap:10px;align-items:center;min-height:52px}.cs-big{width:52px;height:52px;display:grid;place-items:center;font-size:36px;border:1px solid var(--line,#ccc);border-radius:8px}.cs-info{flex:1;font-size:12px;color:var(--muted,var(--dim,#666))}.cs-info b{color:var(--fg,var(--text,var(--ink,#222)));display:block;font-size:13px}'
+      + '.cs-tones{display:flex;gap:3px}.cs-tones button{width:20px;height:20px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}.cs-tones button[aria-pressed=true]{border-color:var(--fg,var(--text,var(--ink,#222)))}'
       + '.cs-close{height:32px;min-width:80px;border-radius:7px;border:1px solid var(--line,#ccc);background:var(--panel-2,#f4f4f4);color:inherit;cursor:pointer;font:inherit}.cs.slim .cs-foot{display:none}.cs.slim .cs-grid{grid-template-columns:repeat(auto-fill,minmax(36px,1fr))}.cs.slim .cs-grid button{height:36px;font-size:20px}';
     document.head.append(st);
   }
   // Build the picker into `host`. slim = a narrow side panel (no footer).
-  function build(host, { onPick, slim = false, close } = {}) {
+  function build(host, { onPick, slim = false, close, tab } = {}) {
     style();
     const st = { tab: 'dingbat', set: 0, group: 0, egroup: -1, tone: 0, mono: false, q: '' };
     try { Object.assign(st, JSON.parse(localStorage.getItem('craft-symbols-state') || '{}'), { q: '' }); } catch (e) {}
+    if (tab === 'emoji' || tab === 'dingbat') st.tab = tab;
     const save = () => { try { localStorage.setItem('craft-symbols-state', JSON.stringify({ tab: st.tab, set: st.set, group: st.group, egroup: st.egroup, tone: st.tone, mono: st.mono })); } catch (e) {} };
     const box = document.createElement('div'); box.className = 'cs' + (slim ? ' slim' : '');
     box.innerHTML = `<div class="cs-head">${close ? '<h2>Symbols and emoji</h2>' : ''}<div class="cs-tabs" role="tablist"><button type="button" data-tab="dingbat">Dingbats</button><button type="button" data-tab="emoji">Emoji</button></div></div>
